@@ -1,7 +1,7 @@
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 
-const PHONE = (process.env.PHONE_NUMBER || '').replace(/[^0-9]/g, '');
+const PHONE = (process.env.PHONE_NUMBER || '2348106220196').replace(/[^0-9]/g, '');
 const KAIZEN_KEY = process.env.KAIZEN_API_KEY || '';
 let pairingRequested = false;
 
