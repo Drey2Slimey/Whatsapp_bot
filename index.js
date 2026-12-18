@@ -1,8 +1,9 @@
-const http = require('http');
+import http from 'http';
 http.createServer((req, res) => { res.end('Slimey is alive'); }).listen(process.env.PORT || 3000, () => console.log('Port open'));
 
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys');
-const pino = require('pino');
+import makeWASocket, { useMultiFileAuthState, DisconnectReason, Browsers, delay } from '@whiskeysockets/baileys';
+import pino from 'pino';
+import fs from 'fs';
 
 const PHONE = '2348106220196';
 const KAIZEN_KEY = process.env.KAIZEN_API_KEY || '';
@@ -27,34 +28,31 @@ async function askSlimey(userText) {
 
 async function startSlimey() {
   const { state, saveCreds } = await useMultiFileAuthState('session');
-  const { version } = await fetchLatestBaileysVersion();
   const sock = makeWASocket({
-    version,
     logger: pino({ level: 'silent' }),
     auth: state,
     printQRInTerminal: false,
-    browser: Browsers.macOS('Safari')
+    browser: Browsers.ubuntu('Chrome')
   });
   sock.ev.on('creds.update', saveCreds);
 
-  if (!sock.authState.creds.registered) {
-    setTimeout(async () => {
+  let pairingRequested = false;
+  sock.ev.on('connection.update', async (update) => {
+    const { connection, lastDisconnect } = update;
+    if (connection === 'connecting' && !sock.authState.creds.registered && !pairingRequested) {
+      pairingRequested = true;
+      await delay(3000);
       try {
         console.log('Requesting pairing code for:', PHONE);
         const code = await sock.requestPairingCode(PHONE);
         console.log('SLIMEY PAIRING CODE:', code);
-      } catch (e) { console.log('Pairing error:', e.message); }
-    }, 3000);
-  }
-
-  sock.ev.on('connection.update', (update) => {
-    const { connection, lastDisconnect } = update;
+      } catch (e) { console.log('Pairing error:', e.message); pairingRequested = false; }
+    }
     if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode;
       console.log('Connection closed:', code);
-      if (code !== DisconnectReason.loggedOut && code !== 401) {
-        setTimeout(startSlimey, 5000);
-      }
+      if (code === 401) fs.rmSync('session', { recursive: true, force: true });
+      setTimeout(startSlimey, 5000);
     } else if (connection === 'open') {
       console.log('SLIMEY PAIRED SUCCESSFULLY');
     }
