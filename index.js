@@ -1,9 +1,11 @@
+const http = require('http');
+http.createServer((req, res) => { res.end('Slimey is alive'); }).listen(process.env.PORT || 3000, () => console.log('Port open'));
+
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 
-const PHONE = (process.env.PHONE_NUMBER || '2348106220196').replace(/[^0-9]/g, '');
+const PHONE = '2348106220196';
 const KAIZEN_KEY = process.env.KAIZEN_API_KEY || '';
-let pairingRequested = false;
 
 async function askSlimey(userText) {
   try {
@@ -31,27 +33,26 @@ async function startSlimey() {
     logger: pino({ level: 'silent' }),
     auth: state,
     printQRInTerminal: false,
-    browser: Browsers.ubuntu('Chrome')
+    browser: Browsers.macOS('Safari')
   });
   sock.ev.on('creds.update', saveCreds);
 
-  sock.ev.on('connection.update', async (update) => {
+  if (!sock.authState.creds.registered) {
+    setTimeout(async () => {
+      try {
+        console.log('Requesting pairing code for:', PHONE);
+        const code = await sock.requestPairingCode(PHONE);
+        console.log('SLIMEY PAIRING CODE:', code);
+      } catch (e) { console.log('Pairing error:', e.message); }
+    }, 3000);
+  }
+
+  sock.ev.on('connection.update', (update) => {
     const { connection, lastDisconnect } = update;
-    if (connection === 'connecting' && !sock.authState.creds.registered && !pairingRequested) {
-      pairingRequested = true;
-      setTimeout(async () => {
-        try {
-          console.log('Requesting pairing code for:', PHONE);
-          const code = await sock.requestPairingCode(PHONE);
-          console.log('SLIMEY PAIRING CODE:', code);
-        } catch (e) { console.log('Pairing error:', e.message); pairingRequested = false; }
-      }, 4000);
-    }
     if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode;
       console.log('Connection closed:', code);
-      if (code !== DisconnectReason.loggedOut) {
-        pairingRequested = false;
+      if (code !== DisconnectReason.loggedOut && code !== 401) {
         setTimeout(startSlimey, 5000);
       }
     } else if (connection === 'open') {
