@@ -88,7 +88,7 @@ export function attach(sock) {
     const st = store.get();
     const c = store.counts();
     return (
-      `🤖 Slimey AFK BOT*\n\n` +
+ `🤖 SLIMEY AFK BOT*\n\n` +
       `*.menu*: show this menu\n` +
       `*.afk on*: bot answers for you\n` +
       `*.afk off*: you answer yourself\n` +

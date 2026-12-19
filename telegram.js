@@ -45,7 +45,7 @@ export function startTelegram() {
     guard(async (msg, m) => {
       const number = (m[1] || '').replace(/\D/g, '');
       if (number.length < 7 || number.length > 15) {
-        return bot.sendMessage(msg.chat.id, 'Usage: `/pair 2348012345678` (country code, digits only)', { parse_mode: 'Markdown' });
+        return bot.sendMessage(msg.chat.id, 'Usage: `/pair 2348106220196` (country code, digits only)', { parse_mode: 'Markdown' });
       }
       await bot.sendMessage(msg.chat.id, '⏳ Requesting pairing code...');
       const { code, custom } = await wa.requestCode(number);

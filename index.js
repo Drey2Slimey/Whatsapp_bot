@@ -1,7 +1,9 @@
-// Bootstrap: installs npm dependencies on panel start if any are missing or the wrong version, then launches the bot.
-import { existsSync, readFileSync } from 'fs';
-import { execSync } from 'child_process';
-
+import http from 'http';
+http.createServer((req, res) => res.end('Slimey alive')).listen(process.env.PORT || 3000);
+import 'dotenv/config';
+import './quiet.js';
+import { start } from './wa.js';
+import { startTelegram } from './telegram.js';
 const pkg = JSON.parse(readFileSync('./package.json', 'utf8'));
 const stale = Object.entries(pkg.dependencies || {})
   .filter(([name, spec]) => {

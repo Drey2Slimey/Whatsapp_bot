@@ -1,4 +1,4 @@
-# Stain AFK Bot
+# Slimey AFK Bot
 
 WhatsApp AFK auto-reply bot with Telegram pairing and learned reply style.
 

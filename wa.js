@@ -14,7 +14,7 @@ import { remember, recall } from './cache.js';
 
 const SESSION = './session';
 const logger = pino({ level: process.env.LOG_LEVEL || 'silent' });
-const BROWSER = ['Ubuntu', 'Opera', '100.0.4815.0']; // tuple WhatsApp accepts during pairing
+const BROWSER = ['Ubuntu', 'Chrome', '120.0.0.0']; // tuple WhatsApp accepts during pairing
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const backoff = (n) => Math.min(3000 * 2 ** Math.max(0, n - 1), 30000);
 
@@ -22,7 +22,7 @@ export { bus };
 let sock = null;
 let authState = null;
 let qrReady = false;
-let retries = 0;
+let retries = 0;.
 let reconnectTimer = null;
 let versionCache = null;
 
@@ -123,7 +123,7 @@ async function onOpen() {
   const text =
     `✅ *SLIMEY AFK BOT: PAIRING SUCCESSFUL*\n\n` +
     `Your WhatsApp account has been linked securely.\n\n` +
-    `▫️ *Bot:* Stain Afk Bot\n` +
+▫️ *Bot:* Slimey afk Bot\n` +
     `▫️ *Paired number:* +${number}\n` +
     `▫️ *Session:* Single session, active\n` +
     `▫️ *Linked at:* ${time}\n\n` +
