@@ -1,79 +1,26 @@
-import http from 'http';
-http.createServer((req, res) => { res.end('Slimey is alive'); }).listen(process.env.PORT || 3000, () => console.log('Port open'));
+// Bootstrap: installs npm dependencies on panel start if any are missing or the wrong version, then launches the bot.
+import { existsSync, readFileSync } from 'fs';
+import { execSync } from 'child_process';
 
-import makeWASocket, { useMultiFileAuthState, DisconnectReason, Browsers, delay } from '@whiskeysockets/baileys';
-import pino from 'pino';
-import fs from 'fs';
+const pkg = JSON.parse(readFileSync('./package.json', 'utf8'));
+const stale = Object.entries(pkg.dependencies || {})
+  .filter(([name, spec]) => {
+    const file = `./node_modules/${name}/package.json`;
+    if (!existsSync(file)) return true;
+    if (/^\d/.test(spec)) return JSON.parse(readFileSync(file, 'utf8')).version !== spec; // exact pins must match
+    return false;
+  })
+  .map(([name]) => name);
 
-const PHONE = '2348106220196';
-const KAIZEN_KEY = process.env.KAIZEN_API_KEY || '';
-
-async function askSlimey(userText) {
+if (stale.length) {
+  console.log(`[setup] Installing/updating: ${stale.join(', ')} ...`);
   try {
-    const headers = { 'Content-Type': 'application/json' };
-    if (KAIZEN_KEY) headers['Authorization'] = `Bearer ${KAIZEN_KEY}`;
-    const res = await fetch('https://chat.kaizen.name.ng/v1/ask', {
-      method: 'POST', headers,
-      body: JSON.stringify({
-        model: 'smollm2:360m',
-        system: 'You are Slimey, a chill and friendly personal WhatsApp assistant for Drey. Speak in clear English only, no Pidgin. Be relaxed, funny, and natural. Keep replies short, 1 to 3 lines, unless asked for more. Never say you are an AI.',
-        prompt: userText, temperature: 0.7, max_tokens: 256
-      })
-    });
-    const data = await res.json();
-    if (res.status === 429) return 'Slow down a little, I can only reply 5 times per minute.';
-    return data.response || 'I hear you, say that again.';
-  } catch { return 'My connection glitched, send that again.'; }
+    execSync('npm install --omit=dev --no-audit --no-fund', { stdio: 'inherit' });
+    console.log('[setup] Dependencies ready.');
+  } catch (e) {
+    console.error('[setup] npm install failed (git must be installed for Baileys):', e.message);
+    process.exit(1);
+  }
 }
 
-async function startSlimey() {
-  const { state, saveCreds } = await useMultiFileAuthState('session');
-  const sock = makeWASocket({
-    logger: pino({ level: 'silent' }),
-    auth: state,
-    printQRInTerminal: false,
-    browser: Browsers.ubuntu('Chrome')
-  });
-  sock.ev.on('creds.update', saveCreds);
-
-  let pairingRequested = false;
-  sock.ev.on('connection.update', async (update) => {
-    const { connection, lastDisconnect } = update;
-    if (connection === 'connecting' && !sock.authState.creds.registered && !pairingRequested) {
-      pairingRequested = true;
-      await delay(3000);
-      try {
-        console.log('Requesting pairing code for:', PHONE);
-        const code = await sock.requestPairingCode(PHONE);
-        console.log('SLIMEY PAIRING CODE:', code);
-      } catch (e) { console.log('Pairing error:', e.message); pairingRequested = false; }
-    }
-    if (connection === 'close') {
-      const code = lastDisconnect?.error?.output?.statusCode;
-      console.log('Connection closed:', code);
-      if (code === 401) fs.rmSync('session', { recursive: true, force: true });
-      setTimeout(startSlimey, 5000);
-    } else if (connection === 'open') {
-      console.log('SLIMEY PAIRED SUCCESSFULLY');
-    }
-  });
-
-  let aiOn = true;
-  sock.ev.on('messages.upsert', async ({ messages }) => {
-    const msg = messages[0];
-    if (!msg.message || msg.key.fromMe) return;
-    const from = msg.key.remoteJid;
-    const text = msg.message.conversation || msg.message.extendedTextMessage?.text || '';
-    if (!text) return;
-    const low = text.toLowerCase().trim();
-    if (low === '.menu') { await sock.sendMessage(from, { text: `SLIMEY\nSTATUS: Paired\nOWNER: Drey\nAI: ${aiOn ? 'ON' : 'OFF'} (Kaizen)\n\n.menu\n.ai on / .ai off\n.ping` }); return; }
-    if (low === '.ping') { await sock.sendMessage(from, { text: 'Slimey is alive.' }); return; }
-    if (low === '.ai on') { aiOn = true; await sock.sendMessage(from, { text: 'Slimey AI is ON' }); return; }
-    if (low === '.ai off') { aiOn = false; await sock.sendMessage(from, { text: 'Slimey AI is OFF' }); return; }
-    if (aiOn) {
-      await sock.sendPresenceUpdate('composing', from);
-      await sock.sendMessage(from, { text: await askSlimey(text) });
-    }
-  });
-}
-startSlimey();
+await import('./app.js');
